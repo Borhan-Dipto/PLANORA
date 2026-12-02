@@ -10,7 +10,6 @@ import { getActivePlan, missedCount, tasksForDates, todayInTz } from "@/lib/sche
 import { cycleEnd, learningEnd } from "@/lib/schedule/engine";
 import { addDays } from "@/lib/plan/schema";
 import { TaskList } from "@/components/schedule/task-list";
-import { groupBySubject } from "@/lib/schedule/group";
 import { getActiveFocusSession } from "@/lib/actions/focus";
 import { RescheduleBanner } from "@/components/schedule/reschedule-button";
 import { TakeBreakButton } from "@/components/schedule/take-break-button";
@@ -165,7 +164,7 @@ export default async function DashboardPage() {
         </section>
 
         {!notStarted && today < cycleEnd(plan) && (
-          <TomorrowPreview planId={active.id} date={addDays(today, 1)} />
+          <TomorrowPreview planId={active.id} date={addDays(today, 1)} today={today} />
         )}
       </div>
     );
@@ -202,7 +201,7 @@ export default async function DashboardPage() {
   );
 }
 
-async function TomorrowPreview({ planId, date }: { planId: string; date: string }) {
+async function TomorrowPreview({ planId, date, today }: { planId: string; date: string; today: string }) {
   const tasks = (await tasksForDates(planId, [date])).filter((t) => t.kind === "study");
   if (!tasks.length) return null;
   return (
@@ -213,24 +212,7 @@ async function TomorrowPreview({ planId, date }: { planId: string; date: string 
           ✎ এডিট করুন
         </Link>
       </div>
-      <div className="space-y-3">
-        {groupBySubject(tasks).map((g) => (
-          <div key={g.name}>
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <span className="min-w-0 flex-1 truncate">{g.name}</span>
-              <span className="shrink-0 text-xs font-normal text-muted">{fmtMinutes(g.minutes)}</span>
-            </div>
-            <ul className="mt-1 space-y-1 border-l-2 border-border pl-3 text-sm">
-              {g.tasks.map((t) => (
-                <li key={t.id} className="flex gap-2">
-                  <span className="min-w-0 flex-1 break-words">{t.title}</span>
-                  <span className="shrink-0 text-xs text-muted">{fmtMinutes(t.minutes)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <TaskList tasks={tasks} readOnly allowMove date={date} today={today} />
     </section>
   );
 }

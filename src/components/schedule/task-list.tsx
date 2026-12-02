@@ -184,66 +184,67 @@ export function TaskList({
                         type="button"
                         onClick={() => openMover(t.id)}
                         disabled={busyId === t.id}
-                        className={`flex shrink-0 items-center rounded-lg border px-2.5 text-sm transition ${
+                        className={`flex shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
                           movingId === t.id ? "border-accent bg-accent/10 text-accent" : "border-border text-muted hover:border-accent hover:text-accent"
                         }`}
-                        aria-label="স্থানান্তর করুন"
-                        title="স্থানান্তর করুন"
+                        aria-label="টাস্কটি অন্য দিনে সরান"
+                        title="অন্য দিনে সরান"
                       >
-                        ↔
+                        <span aria-hidden>📅</span>
+                        <span className="hidden sm:inline">সরান</span>
                       </button>
                     )}
                   </div>
 
                   {movable && movingId === t.id && (
-                    <div className="mt-2 rounded-lg border border-border bg-background p-3">
+                    <div className="mt-2 rounded-xl border border-accent/30 bg-accent/5 p-3">
                       {!w && (
                         <>
-                          <p className="mb-2 text-xs text-muted">কোন তারিখে নিয়ে যাবেন?</p>
-                          <div className="flex flex-wrap gap-2">
-                            {today && today !== date && (
-                              <button
-                                type="button"
-                                onClick={() => runMove(t.id, today)}
-                                disabled={busyId === t.id}
-                                className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-60"
-                              >
-                                আজকের দিনে নিয়ে আসুন
-                              </button>
-                            )}
-                            {isTomorrow && isTomorrow !== date && (
-                              <button
-                                type="button"
-                                onClick={() => runMove(t.id, isTomorrow)}
-                                disabled={busyId === t.id}
-                                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:border-accent disabled:opacity-60"
-                              >
-                                আগামীকাল স্থানান্তর করুন
-                              </button>
-                            )}
+                          <div className="mb-2.5 flex items-center justify-between">
+                            <p className="text-xs font-medium text-muted">কবে পড়বেন/রিভিশন দেবেন?</p>
                             <button
                               type="button"
                               onClick={() => setMovingId(null)}
-                              className="rounded-md px-3 py-1.5 text-xs text-muted hover:text-foreground"
+                              aria-label="বাতিল"
+                              className="text-muted hover:text-foreground"
                             >
-                              বাতিল
+                              ✕
                             </button>
                           </div>
-                          <div className="mt-2 flex items-center gap-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => today && today !== date && runMove(t.id, today)}
+                              disabled={busyId === t.id || !today || today === date}
+                              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground transition disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              ☀️ আজকের দিনে আনুন
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => isTomorrow && isTomorrow !== date && runMove(t.id, isTomorrow)}
+                              disabled={busyId === t.id || !isTomorrow || isTomorrow === date}
+                              className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              🌙 আগামীকাল নিন
+                            </button>
+                          </div>
+                          <div className="mt-2 flex items-center gap-2 border-t border-border/60 pt-2.5">
+                            <span className="shrink-0 text-xs text-muted">📆 অন্য তারিখ —</span>
                             <input
                               type="date"
                               value={customDate}
                               min={today}
                               onChange={(e) => setCustomDate(e.target.value)}
-                              className="rounded-md border border-border bg-surface px-2 py-1.5 text-xs"
+                              className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1.5 text-xs"
                             />
                             <button
                               type="button"
                               onClick={() => runMove(t.id, customDate)}
                               disabled={!customDate || busyId === t.id}
-                              className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:border-accent disabled:opacity-40"
+                              className="shrink-0 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
                             >
-                              অন্য তারিখ নির্বাচন করুন
+                              নিন
                             </button>
                           </div>
                         </>
