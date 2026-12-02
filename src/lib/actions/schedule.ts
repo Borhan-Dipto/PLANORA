@@ -223,6 +223,105 @@ export async function addAdHocTopic(
   return { ok: true as const, subjectId: subject.id, subjectName: subject.name, topicId: topic.id, topicName: topic.name, minutes };
 }
 
+export type MoveTaskResult =
+  | { ok: true; movedTo: string }
+  | { ok: false; error: string }
+  | {
+      ok: false;
+      warning: true;
+      message: string;
+      projectedMinutes: number;
+      budgetMinutes: number;
+      suggestedDate: string | null;
+    };
+
+/**
+ * Moves a single pending study/revision task from its current date to any other valid date — the
+ * user's own "Reschedule / Move" action, not limited to today/tomorrow (unlike planMyDay). The
+ * moved row is locked onto its new date (so regenerateSchedule never re-places it and its minutes
+ * count as already "spoken for" for that topic), then regenerateSchedule rebuilds every other
+ * pending day from today forward — exactly the same single mechanism every other mutation here
+ * reuses, so there's no risk of the topic ending up duplicated on two days.
+ * Pass `force: true` (after the caller has shown the overload warning this returns) to move anyway.
+ */
+export async function moveTask(
+  taskId: string,
+  newDate: string,
+  opts?: { force?: boolean }
+): Promise<MoveTaskResult> {
+  const userId = await requireUserId();
+  const [task] = await withDbRetry(() =>
+    db.select().from(planTasks).where(and(eq(planTasks.id, taskId), eq(planTasks.userId, userId))),
+  );
+  if (!task) return { ok: false, error: "টাস্ক পাওয়া যায়নি" };
+  if (task.kind !== "study" && task.kind !== "revision") {
+    return { ok: false, error: "শুধু পড়া বা রিভিশনের টাস্ক স্থানান্তর করা যায়" };
+  }
+  if (task.status === "done") return { ok: false, error: "শেষ হওয়া টাস্ক স্থানান্তর করা যায় না" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return { ok: false, error: "তারিখ সঠিক নয়" };
+
+  const [plan] = await withDbRetry(() =>
+    db.select().from(plans).where(and(eq(plans.id, task.planId), eq(plans.userId, userId), eq(plans.status, "active"))),
+  );
+  if (!plan) return { ok: false, error: "চলমান প্ল্যান পাওয়া যায়নি" };
+  const data = plan.planData;
+
+  const today = await todayFor(userId);
+  if (newDate < today) return { ok: false, error: "অতীতের কোনো তারিখে পড়া সরানো যায় না" };
+  if (newDate < data.startDate || newDate > cycleEnd(data)) return { ok: false, error: "এই তারিখ প্ল্যানের বাইরে" };
+  if (newDate === task.date) return { ok: true, movedTo: newDate };
+
+  const budget = data.dailyStudyMinutes || 0;
+  if (budget > 0 && !opts?.force) {
+    const rangeEnd = addDays(newDate, 14) > cycleEnd(data) ? cycleEnd(data) : addDays(newDate, 14);
+    const sums = await withDbRetry(() =>
+      db
+        .select({ date: planTasks.date, minutes: sql<number>`sum(${planTasks.minutes})::int` })
+        .from(planTasks)
+        .where(
+          and(
+            eq(planTasks.planId, task.planId),
+            inArray(planTasks.kind, ["study", "revision", "habit"]),
+            sql`${planTasks.date} between ${newDate} and ${rangeEnd}`
+          )
+        )
+        .groupBy(planTasks.date),
+    );
+    const sumByDate = new Map(sums.map((s) => [s.date, s.minutes]));
+    const already = sumByDate.get(newDate) ?? 0;
+    const projected = already + task.minutes;
+
+    if (projected > budget) {
+      let suggestedDate: string | null = null;
+      for (let d = addDays(newDate, 1); d <= rangeEnd; d = addDays(d, 1)) {
+        if ((sumByDate.get(d) ?? 0) + task.minutes <= budget) {
+          suggestedDate = d;
+          break;
+        }
+      }
+      return {
+        ok: false,
+        warning: true,
+        message: `${newDate} তারিখে ইতিমধ্যে ${already} মিনিট পড়া ঠিক করা আছে — এই টপিক যোগ করলে মোট ${projected} মিনিট হবে, যেখানে দৈনিক লক্ষ্য ${budget} মিনিট।`,
+        projectedMinutes: projected,
+        budgetMinutes: budget,
+        suggestedDate,
+      };
+    }
+  }
+
+  await withDbRetry(() =>
+    db.update(planTasks).set({ date: newDate, locked: true }).where(and(eq(planTasks.id, taskId), eq(planTasks.userId, userId))),
+  );
+  await regenerateSchedule(task.planId, userId, data, today);
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/planner/${task.planId}/schedule`);
+  revalidatePath("/planner/day");
+  revalidatePath("/revision");
+  return { ok: true, movedTo: newDate };
+}
+
 /** Un-fix a manually planned day — removes its locked tasks and lets the automatic engine take it back over. */
 export async function unlockDay(planId: string, date: string) {
   const userId = await requireUserId();

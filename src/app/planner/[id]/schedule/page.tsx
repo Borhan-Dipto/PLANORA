@@ -146,7 +146,13 @@ export default async function SchedulePage({ params }: PageProps<"/planner/[id]/
                         )}
                       </div>
                       {items.length ? (
-                        <TaskList tasks={items} readOnly={!editable || date > today} />
+                        <TaskList
+                          tasks={items}
+                          readOnly={!editable || date > today}
+                          allowMove={editable}
+                          date={date}
+                          today={today}
+                        />
                       ) : (
                         <p className="text-xs text-muted">বিশ্রাম / কোনো পড়া নেই</p>
                       )}

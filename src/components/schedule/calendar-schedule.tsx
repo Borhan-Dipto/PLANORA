@@ -117,7 +117,13 @@ export function CalendarSchedule({
           {selectedMinutes > 0 && <span className="text-xs text-muted">{fmtMinutes(selectedMinutes)}</span>}
         </div>
         {selectedTasks.length ? (
-          <TaskList tasks={selectedTasks} readOnly={selectedReadOnly} />
+          <TaskList
+            tasks={selectedTasks}
+            readOnly={selectedReadOnly}
+            allowMove={editable}
+            date={selected}
+            today={today}
+          />
         ) : (
           <p className="text-xs text-muted">বিশ্রাম / কোনো পড়া নেই</p>
         )}

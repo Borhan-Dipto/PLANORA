@@ -155,7 +155,7 @@ export default async function DashboardPage() {
           ) : isRevision && !tasks.length ? (
             <p className="text-sm text-muted">🔁 আজ রিভিশনের দিন — আগের কঠিন টপিকগুলো আবার দেখে নিন।</p>
           ) : tasks.length ? (
-            <TaskList tasks={tasks} showFocusStart />
+            <TaskList tasks={tasks} showFocusStart allowMove date={today} today={today} />
           ) : (
             <p className="text-sm text-muted">আজ কোনো পড়া নির্ধারিত নেই — বিশ্রাম নিন 🌿</p>
           )}

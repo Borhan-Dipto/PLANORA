@@ -91,7 +91,14 @@ export default async function RevisionPage() {
                   {WEEKDAY_LABEL[new Date(date + "T00:00:00Z").getUTCDay()]}, {date.slice(5)}
                   {isToday && " · আজ"}
                 </h2>
-                <TaskList tasks={items} readOnly={date > today} showFocusStart={isToday} />
+                <TaskList
+                  tasks={items}
+                  readOnly={date > today}
+                  showFocusStart={isToday}
+                  allowMove
+                  date={date}
+                  today={today}
+                />
               </section>
             );
           })
